@@ -50,10 +50,7 @@ create table turnos (
     sala int,
     estado varchar(20),
     motivoConsulta varchar(255),
-    tipoTurno varchar(50),
-    foreign key(codigo_paciente) references pacientes(DNI),
-    foreign key (matricula_medico) references medicos(Numero_Matricula)
-
+    tipoTurno varchar(50)
 );
 
 create table medicamentos (
@@ -1856,14 +1853,78 @@ end $$
 
 delimiter ;
 
+-- 1. une las tablas turnos y pacientes para mostrar en una tabla del jframe la agenda completa con nombres legibles en lugar de solo codigos.
+create view vista_agenda_turnos_detallada as
+select 
+    t.id_turno,
+    t.fecha_hora,
+    p.dni as dni_paciente,
+    concat(p.nombre, ' ', p.apellido) as paciente_nombre,
+    t.nombre_completomedico as medico_nombre,
+    t.matricula_medico,
+    t.especialidad,
+    t.sala,
+    t.estado,
+    t.tipoturno
+from turnos t
+inner join pacientes p on t.codigo_paciente = p.dni;
+
+-- 2. filtra los turnos buscando las fechas que coincidan con el texto del dia actual.
+create view vista_turnos_hoy as
+select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, sala, estado, tipoturno
+from turnos
+where fecha_hora like concat(curdate(), '%');
+
+-- 3. muestra unicamente los turnos que estan pendientes o activos, facilitando la fila de espera de los medicos.
+create view vista_turnos_pendientes as
+select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, especialidad, sala, motivoconsulta
+from turnos
+where estado = 'pendiente' or estado = 'activo';
+
+-- 4. ordena a todos los profesionales medicos segun sus años de experiencia de mayor a menor para analisis interno.
+create view vista_medicos_por_experiencia as
+select id_medico, nombre, apellido, especialidad, numero_matricula, años_experiencia
+from medicos
+order by años_experiencia desc;
+
+-- 5. lista los medicos agrupados por su especialidad medica y ordenados alfabeticamente para filtros de busqueda en la interfaz.
+create view vista_medicos_por_especialidad as
+select especialidad, id_medico, nombre, apellido, numero_matricula, email
+from medicos
+order by especialidad, apellido;
+
+-- 6. calcula cuantos turnos vigentes estan asignados a cada sala para controlar la saturacion de los espacios de la clinica.
+create view vista_ocupacion_salas as
+select sala, count(*) as turnos_asignados
+from turnos
+where estado = 'pendiente' or estado = 'activo'
+group by sala;
+
+-- 7. aisla los turnos que no se concretaron por cancelacion o inasistencia para evaluar estadisticas de ausentismo.
+create view vista_turnos_cancelados_o_ausentes as
+select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, estado, motivoconsulta
+from turnos
+where estado in ('cancelado', 'ausente');
+
+-- 8. cuenta la cantidad total de turnos que ha solicitado cada paciente para identificar a los usuarios mas recurrentes.
+create view vista_frecuencia_turnos_pacientes as
+select codigo_paciente, count(*) as total_turnos
+from turnos
+group by codigo_paciente;
+
+-- 9. provee una libreta de direcciones basica con el correo y ubicacion de los medicos que tienen un email valido registrado.
+create view vista_medicos_contacto as
+select id_medico, concat(apellido, ', ', nombre) as medico, email, direccion
+from medicos
+where email is not null and email like '%@%';
+
+-- 10. totaliza los turnos segun su modalidad (presencial, virtual) y su estado actual para reportes de gestion clinica.
+create view vista_resumen_tipo_turno as
+select tipoturno, count(*) as cantidad, estado
+from turnos
+group by tipoturno, estado;
 
 
-ALTER TABLE turnos DROP FOREIGN KEY turnos_ibfk_1;
-
-select * from turnos;
-
-
-/*Vistas*/
 -- Vistas Paciente
 
 -- 1. Vista general de pacientes activos con su edad actual calculada
@@ -1986,97 +2047,6 @@ SELECT
 FROM pacientes
 WHERE FLOOR(DATEDIFF(CURDATE(), fecha_nacimiento) / 365.25) BETWEEN 18 AND 65;
 
--- Vistas Especialidades.
-
--- 1 ) Vista total de las Especialidades.
-
-Create view Vista_Total_Especialidades as
-select 
-	*
-from especialidades;
-select * from Vista_Total_Especialidades;
-
--- 2 ) Vista completa de especialidades y cantidad de estas.
-
-Create view Vista_Cantidad_Especialidades as
-select 
-	Nombre,
-    count(*)
-from especialidades
-group by Nombre;
-select * from Vista_Cantidad_Especialidades;
-
--- 1. une las tablas turnos y pacientes para mostrar en una tabla del jframe la agenda completa con nombres legibles en lugar de solo codigos.
-create view vista_agenda_turnos_detallada as
-select 
-    t.id_turno,
-    t.fecha_hora,
-    p.dni as dni_paciente,
-    concat(p.nombre, ' ', p.apellido) as paciente_nombre,
-    t.nombre_completomedico as medico_nombre,
-    t.matricula_medico,
-    t.especialidad,
-    t.sala,
-    t.estado,
-    t.tipoturno
-from turnos t
-inner join pacientes p on t.codigo_paciente = p.dni;
-
--- 2. filtra los turnos buscando las fechas que coincidan con el texto del dia actual.
-create view vista_turnos_hoy as
-select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, sala, estado, tipoturno
-from turnos
-where fecha_hora like concat(curdate(), '%');
-
--- 3. muestra unicamente los turnos que estan pendientes o activos, facilitando la fila de espera de los medicos.
-create view vista_turnos_pendientes as
-select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, especialidad, sala, motivoconsulta
-from turnos
-where estado = 'pendiente' or estado = 'activo';
-
--- 4. ordena a todos los profesionales medicos segun sus años de experiencia de mayor a menor para analisis interno.
-create view vista_medicos_por_experiencia as
-select id_medico, nombre, apellido, especialidad, numero_matricula, años_experiencia
-from medicos
-order by años_experiencia desc;
-
--- 5. lista los medicos agrupados por su especialidad medica y ordenados alfabeticamente para filtros de busqueda en la interfaz.
-create view vista_medicos_por_especialidad as
-select especialidad, id_medico, nombre, apellido, numero_matricula, email
-from medicos
-order by especialidad, apellido;
-
--- 6. calcula cuantos turnos vigentes estan asignados a cada sala para controlar la saturacion de los espacios de la clinica.
-create view vista_ocupacion_salas as
-select sala, count(*) as turnos_asignados
-from turnos
-where estado = 'pendiente' or estado = 'activo'
-group by sala;
-
--- 7. aisla los turnos que no se concretaron por cancelacion o inasistencia para evaluar estadisticas de ausentismo.
-create view vista_turnos_cancelados_o_ausentes as
-select id_turno, fecha_hora, codigo_paciente, nombre_completomedico, estado, motivoconsulta
-from turnos
-where estado in ('cancelado', 'ausente');
-
--- 8. cuenta la cantidad total de turnos que ha solicitado cada paciente para identificar a los usuarios mas recurrentes.
-create view vista_frecuencia_turnos_pacientes as
-select codigo_paciente, count(*) as total_turnos
-from turnos
-group by codigo_paciente;
-
--- 9. provee una libreta de direcciones basica con el correo y ubicacion de los medicos que tienen un email valido registrado.
-create view vista_medicos_contacto as
-select id_medico, concat(apellido, ', ', nombre) as medico, email, direccion
-from medicos
-where email is not null and email like '%@%';
-
--- 10. totaliza los turnos segun su modalidad (presencial, virtual) y su estado actual para reportes de gestion clinica.
-create view vista_resumen_tipo_turno as
-select tipoturno, count(*) as cantidad, estado
-from turnos
-group by tipoturno, estado;
-
 -- SINTOMA
 
 -- 1. Mostrar todos los sintomas
@@ -2196,533 +2166,285 @@ FROM Tratamiento;
 
 -- Tabla historial_medico
 
--- 1. Mostrar todos los historiales médicos
-CREATE VIEW VW_Historial_Todos AS
-SELECT *
-FROM historial_medico;
+-- 1. Valida el peso
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarPeso
+BEFORE INSERT ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.peso <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El peso debe ser mayor a cero';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 2. Mostrar los datos básicos de cada historial
-CREATE VIEW VW_Historial_DatosBasicos AS
-SELECT id_historial, DNI_Paciente, id_medico, fecha_cita
-FROM historial_medico;
+-- 2.Valida la altura
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarAltura
+BEFORE INSERT ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.altura <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La altura debe ser mayor a cero';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 3. Mostrar los diagnósticos de los pacientes
-CREATE VIEW VW_Historial_Diagnosticos AS
-SELECT id_historial, DNI_Paciente, nombreDeLaEnfermedad, diagnostico
-FROM historial_medico;
+-- 3.Valida el diagnóstico
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarDiagnostico
+BEFORE INSERT ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.diagnostico IS NULL OR TRIM(NEW.diagnostico) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El diagnostico no puede estar vacio';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 4. Mostrar los medicamentos recetados
-CREATE VIEW VW_Historial_Medicamentos AS
-SELECT id_historial, DNI_Paciente, nombreMedicamento
-FROM historial_medico;
+-- 4.Valida la razón de la cita
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarRazon
+BEFORE INSERT ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.razon_cita IS NULL OR TRIM(NEW.razon_cita) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La razon de la cita es obligatoria';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 5. Mostrar los síntomas de cada paciente
-CREATE VIEW VW_Historial_Sintomas AS
-SELECT id_historial, DNI_Paciente, lista_sintomas
-FROM historial_medico;
+-- 5.Valida el peso antes de actualizar
+DELIMITER //
+CREATE TRIGGER TR_Historial_ActualizarPeso
+BEFORE UPDATE ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.peso <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se puede actualizar con un peso invalido';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 6. Mostrar los historiales de pacientes atendidos por cada médico
-CREATE VIEW VW_Historial_PorMedico AS
-SELECT h.id_historial, h.DNI_Paciente,
-       h.id_medico, m.Nombre, m.Apellido,
-       h.diagnostico
-FROM historial_medico h
-INNER JOIN medicos m
-ON h.id_medico = m.Numero_Matricula;
+-- 6.Valida la altura antes de actualizar
+DELIMITER //
+CREATE TRIGGER TR_Historial_ActualizarAltura
+BEFORE UPDATE ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.altura <= 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se puede actualizar con una altura invalida';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 7. Mostrar el historial junto con el nombre del paciente
-CREATE VIEW VW_Historial_NombrePaciente AS
-SELECT h.id_historial, h.DNI_Paciente,
-       p.Nombre, p.Apellido,
-       h.nombreDeLaEnfermedad, h.diagnostico
-FROM historial_medico h
-INNER JOIN pacientes p
-ON h.DNI_Paciente = p.DNI;
+-- 7.Evita diagnóstico vacío antes de actualizar
+DELIMITER //
+CREATE TRIGGER TR_Historial_ActualizarDiagnostico
+BEFORE UPDATE ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.diagnostico IS NULL OR TRIM(NEW.diagnostico) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El diagnostico no puede quedar vacio';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 8. Mostrar historiales con enfermedades y medicamentos
-CREATE VIEW VW_Historial_EnfermedadesMedicamentos AS
-SELECT id_historial, DNI_Paciente,
-       nombreDeLaEnfermedad, nombreMedicamento
-FROM historial_medico;
+-- 8.Impide borrar historiales sin diagnóstico
+DELIMITER //
+CREATE TRIGGER TR_Historial_EliminarDiagnostico
+BEFORE DELETE ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF OLD.diagnostico IS NULL OR TRIM(OLD.diagnostico) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se puede eliminar un historial sin diagnostico';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 9. Mostrar el peso y la altura de cada paciente
-CREATE VIEW VW_Historial_MedidasPaciente AS
-SELECT id_historial, DNI_Paciente, peso, altura
-FROM historial_medico;
+-- 9.Valida la fecha de la cita
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarFecha
+BEFORE INSERT ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.fecha_cita IS NULL OR TRIM(NEW.fecha_cita) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La fecha de la cita es obligatoria';
+    END IF;
+END //
+DELIMITER ;
 
 
--- 10. Mostrar los motivos de consulta y fechas de atención
-CREATE VIEW VW_Historial_Consultas AS
-SELECT id_historial, DNI_Paciente,
-       fecha_cita, razon_cita, diagnostico
-FROM historial_medico;
-
-
+-- 10.Valida los síntomas
+DELIMITER //
+CREATE TRIGGER TR_Historial_ValidarSintomas
+BEFORE UPDATE ON historial_medico
+FOR EACH ROW
+BEGIN
+    IF NEW.lista_sintomas IS NULL OR TRIM(NEW.lista_sintomas) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Debe existir al menos un sintoma';
+    END IF;
+END //
+DELIMITER ;
 
 -- Tabla Usuarios
 
--- 1. Mostrar todos los usuarios registrados
-CREATE VIEW VW_Usuarios_Todos AS
-SELECT *
-FROM Usuarios;
-
-
--- 2. Mostrar los identificadores de los usuarios
-CREATE VIEW VW_Usuarios_ID AS
-SELECT id
-FROM Usuarios;
-
-
--- 3. Mostrar los correos electrónicos registrados
-CREATE VIEW VW_Usuarios_Correos AS
-SELECT id, Email
-FROM Usuarios;
-
-
--- 4. Mostrar los usuarios administradores
-CREATE VIEW VW_Usuarios_Administrador AS
-SELECT id, Email
-FROM Usuarios
-WHERE Email = 'admin@gmail.com';
-
-
--- 5. Mostrar los usuarios que no son administradores
-CREATE VIEW VW_Usuarios_NoAdministradores AS
-SELECT id, Email
-FROM Usuarios
-WHERE Email <> 'admin@gmail.com';
-
-
--- 6. Mostrar los usuarios cuyo correo pertenece a Gmail
-CREATE VIEW VW_Usuarios_Gmail AS
-SELECT id, Email
-FROM Usuarios
-WHERE Email LIKE '%@gmail.com';
-
-
--- 7. Mostrar los usuarios cuyo correo pertenece a Hotmail
-CREATE VIEW VW_Usuarios_Hotmail AS
-SELECT id, Email
-FROM Usuarios
-WHERE Email LIKE '%@hotmail.com';
-
-
--- 8. Mostrar la cantidad total de usuarios
-CREATE VIEW VW_Usuarios_Cantidad AS
-SELECT COUNT(*) AS Cantidad_Usuarios
-FROM Usuarios;
-
-
--- 9. Mostrar los usuarios ordenados por ID
-CREATE VIEW VW_Usuarios_Ordenados AS
-SELECT id, Email
-FROM Usuarios
-ORDER BY id ASC;
-
-
--- 10. Mostrar los usuarios con correo electrónico que contiene una letra específica
-CREATE VIEW VW_Usuarios_BusquedaCorreo AS
-SELECT id, Email
-FROM Usuarios
-WHERE Email LIKE '%a%';
-
-
-
-
-
--- Triggers
-
--- Triggers Paciente : 
-
--- 1 ) Nombre con Numeros : 
-delimiter //
-create trigger Pacientes_Con_Nombre_Numeros
-Before insert on pacientes
-for each row
-begin
-	if new.Nombre regexp '[0-9]' then 
-		SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El nombre del paciente no puede contener números.';
-	end if;
-end //
-delimiter ;
-
--- 2 ) Apellido con Numeros : 
-delimiter //
-create trigger Pacientes_Con_Apellido_Numeros
-Before insert on pacientes
-for each row
-begin
-	if new.Apellido regexp '[0-9]' then 
-		SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El apellido del paciente no puede contener números.';
-	end if;
-end //
-delimiter ;
-
--- 3 ) DNI Correcto
-
-delimiter //
-create trigger DNI_Correcto
-Before insert on pacientes
-for each row
-begin
-	if new.DNI < 1000000 or new.DNI >99999999 then 
-		SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El DNI ingresado no es valido, trate de nuevo.';
-	end if;
-end //
-delimiter ;
-
--- 4 ) Email Correcto 
-
-delimiter //
-create trigger Email_Correcto
-Before insert on pacientes
-for each row
-begin
-	if NEW.Email NOT REGEXP '[@]+[a-z]' THEN
-		SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El Gmail ingresado no tiene sentido';
-	end if;
-end //
-delimiter ;
-
--- 5 ) Grupo sanguineo Correcto
-
-delimiter //
-create trigger Grupo_Sanguineo_Correcto
-Before insert on pacientes
-for each row
-begin
-	 IF NEW.Grupo_Sanguineo NOT IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-') THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: Grupo sanguíneo no válido. Use valores como A+, O-, AB+, etc.';
-    END IF;
-end //
-delimiter ;
-
--- 6 ) Genero Fijo
-
-delimiter //
-create trigger Genero_Fijo
-Before insert on pacientes
-for each row
-begin
-	 IF NEW.Genero NOT IN ('masculino','femenino','otro','Masculino','Femenino','Otro') THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: Genero no valido, pruebe ingresando : Masculino,Femenino,Otro';
-    END IF;
-end //
-delimiter ;
-
--- 7 ) Numero afiliado Correcto.
-
-delimiter //
-create trigger Numero_Afiliado_Correcto
-Before insert on pacientes
-for each row
-begin
-	 IF NEW.Numero_Afiliado REGEXP '[a-z]' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El numero afiliado no lleva letras.';
-    END IF;
-end //
-delimiter ;
-
--- 8 ) ACtualizar DNI Paciente no 
+-- 1. Valida el correo
 DELIMITER //
-CREATE TRIGGER Pacientes_Actualizar_DNI
-BEFORE UPDATE ON pacientes
+CREATE TRIGGER TR_Usuarios_ValidarEmail
+BEFORE INSERT ON Usuarios
 FOR EACH ROW
 BEGIN
-    IF NEW.DNI <> OLD.DNI THEN -- tengo entendido que el <> indica si se cambia
+    IF NEW.Email IS NULL OR TRIM(NEW.Email) = '' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error de seguridad: El DNI de un paciente no puede ser modificado.';
+        SET MESSAGE_TEXT = 'El correo electronico es obligatorio';
     END IF;
 END //
 DELIMITER ;
 
--- 9) ACtualizar Grupo Sanguineo Paciente 
+
+-- 2. Valida el formato del correo
 DELIMITER //
-CREATE TRIGGER Pacientes_Actualizar_Grupo_Sanguineo
-BEFORE UPDATE ON pacientes
+CREATE TRIGGER TR_Usuarios_FormatoEmail
+BEFORE INSERT ON Usuarios
 FOR EACH ROW
 BEGIN
-    IF NEW.Grupo_Sanguineo <> OLD.Grupo_Sanguineo THEN
+    IF NEW.Email NOT LIKE '%_@_%._%' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error de seguridad: El grupo sanguíneo no puede alterarse por riesgo médico.';
+        SET MESSAGE_TEXT = 'El formato del correo electronico no es valido';
     END IF;
 END //
 DELIMITER ;
 
--- 10 ) Actualizar Fecha_Nacimiento
+
+-- 3.Valida la contraseña
 DELIMITER //
-CREATE TRIGGER tg_pacientes_bloquear_datos_criticos
-BEFORE UPDATE ON pacientes
+CREATE TRIGGER TR_Usuarios_ValidarContraseña
+BEFORE INSERT ON Usuarios
 FOR EACH ROW
 BEGIN
-    IF NEW.Fecha_Nacimiento <> OLD.Fecha_Nacimiento THEN
+    IF NEW.Contraseña IS NULL OR TRIM(NEW.Contraseña) = '' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error de seguridad: No se puede actualizar la fecha de nacimiento de un paciente.';
+        SET MESSAGE_TEXT = 'La contraseña no puede estar vacia';
     END IF;
 END //
 DELIMITER ;
 
--- 1 ) Trigger de especialidad no valida
-delimiter //
-create trigger Nombre_No_Valido_Especialidad
-before insert on especialidades
-for each row
-begin
-	if new.nombre REGEXP '[0-9]' then 
-		SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Error: El nombre de uan especialidad no puede contener numeros.';
-	end if;
-end //
-delimiter ; 
 
--- 1. Forzar primera letra en mayúscula y el resto en minúscula (Formato Nombre Propio)
-delimiter //
-CREATE TRIGGER Trg_Enf_Formato_Nombre BEFORE INSERT ON Enfermedades
-FOR EACH ROW 
+-- 4. Exige una contraseña de al menos 4 caracteres
+DELIMITER //
+CREATE TRIGGER TR_Usuarios_LongitudContraseña
+BEFORE INSERT ON Usuarios
+FOR EACH ROW
 BEGIN
-    SET NEW.nombre = CONCAT(UPPER(SUBSTRING(NEW.nombre,1,1)), LOWER(SUBSTRING(NEW.nombre,2)));
-END //
-delimiter ;
-
--- 2. Impedir registrar nombres vacíos en las patologías
-delimiter //
-CREATE TRIGGER Trg_Enf_Prevenir_Vacio BEFORE INSERT ON Enfermedades
-FOR EACH ROW 
-BEGIN
-    IF NEW.nombre = '' OR NEW.nombre IS NULL THEN 
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La enfermedad debe tener un nombre válido.';
+    IF CHAR_LENGTH(NEW.Contraseña) < 4 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La contraseña debe tener al menos 4 caracteres';
     END IF;
 END //
-delimiter ;
+DELIMITER ;
 
--- 3. Auditoría automática al agregar una nueva patología al sistema
-delimiter //
-CREATE TRIGGER Trg_Enf_Log_Insercion AFTER INSERT ON Enfermedades
-FOR EACH ROW 
+
+-- 5.Valida el correo antes de actualizar
+DELIMITER //
+CREATE TRIGGER TR_Usuarios_ActualizarEmail
+BEFORE UPDATE ON Usuarios
+FOR EACH ROW
 BEGIN
-    INSERT INTO Log_Auditoria (accion) VALUES (CONCAT('Nueva patología añadida: ', NEW.nombre));
-END //
-delimiter ;
-
-
-
--- 6. Logear cambios de nombre en enfermedades (Evitar confusiones de diagnóstico)
-delimiter //
-CREATE TRIGGER Trg_Enf_Log_Modificacion AFTER UPDATE ON Enfermedades
-FOR EACH ROW 
-BEGIN
-    IF OLD.nombre <> NEW.nombre THEN
-        INSERT INTO Log_Auditoria (accion) VALUES (CONCAT('Corrección de diagnóstico: ', OLD.nombre, ' ahora se llama ', NEW.nombre));
+    IF NEW.Email IS NULL OR TRIM(NEW.Email) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El correo no puede quedar vacio';
     END IF;
 END //
-delimiter ;
+DELIMITER ;
 
 
-
--- 9. Registrar en auditoría cuando una enfermedad es dada de baja del catálogo
-delimiter //
-CREATE TRIGGER Trg_Enf_Log_Eliminar AFTER DELETE ON Enfermedades
-FOR EACH ROW 
+-- 6.Valida el formato del correo antes de actulizar
+DELIMITER //
+CREATE TRIGGER TR_Usuarios_ActualizarFormatoEmail
+BEFORE UPDATE ON Usuarios
+FOR EACH ROW
 BEGIN
-    INSERT INTO Log_Auditoria (accion) VALUES (CONCAT('Enfermedad eliminada del catálogo: ', OLD.nombre));
-END //
-delimiter ;
-
-
--- 1. Estandarizar nombre a MAYÚSCULAS antes de guardar
-delimiter //
-CREATE TRIGGER Trg_Med_Nombre_Mayuscula BEFORE INSERT ON Medicamentos
-FOR EACH ROW 
-BEGIN
-    SET NEW.nombre = UPPER(NEW.nombre);
-END //
-delimiter ;
-
-
-
-
-
-
-
--- 7. Guardar un log histórico cuando un medicamento se elimina por completo
-delimiter //
-CREATE TRIGGER Trg_Med_Log_Eliminacion AFTER DELETE ON Medicamentos
-FOR EACH ROW 
-BEGIN
-    INSERT INTO Log_Auditoria (accion) VALUES (CONCAT('Eliminado físicamente el medicamento: ', OLD.nombre));
-END //
-delimiter ;
-
--- 8. Validar longitud mínima del nombre del medicamento (Evitar errores como "X")
-delimiter //
-CREATE TRIGGER Trg_Med_Validar_Longitud BEFORE INSERT ON Medicamentos
-FOR EACH ROW 
-BEGIN
-    IF LENGTH(NEW.nombre) < 3 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El nombre del medicamento es demasiado corto.';
+    IF NEW.Email NOT LIKE '%_@_%._%' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El nuevo correo no tiene un formato valido';
     END IF;
 END //
-delimiter ;
+DELIMITER ;
 
 
--- 10. Colocar un tipo por defecto si el campo viene vacío
-delimiter //
-CREATE TRIGGER Trg_Med_Tipo_Defecto BEFORE INSERT ON Medicamentos
-FOR EACH ROW 
+-- 7.Valida la contraseña antes de actualizar
+DELIMITER //
+CREATE TRIGGER TR_Usuarios_ActualizarContraseña
+BEFORE UPDATE ON Usuarios
+FOR EACH ROW
 BEGIN
-    IF NEW.tipo IS NULL OR NEW.tipo = '' THEN 
-        SET NEW.tipo = 'General'; 
+    IF NEW.Contraseña IS NULL OR TRIM(NEW.Contraseña) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La contraseña no puede quedar vacia';
     END IF;
 END //
-
 DELIMITER ;
 
--- 1. evita que se ingresen años de experiencia negativos en la tabla medicos, forzando el valor a cero si es necesario.
+
+-- 8. Exige una contraseña de al menos 4 caracteres antes de actualizar
 DELIMITER //
-create trigger tr_medicos_antes_insertar_experiencia
-before insert on medicos
-for each row
-begin
-    if new.años_experiencia < 0 then
-        set new.años_experiencia = 0;
-    end if;
-end //
+CREATE TRIGGER TR_Usuarios_ActualizarLongitudContraseña
+BEFORE UPDATE ON Usuarios
+FOR EACH ROW
+BEGIN
+    IF CHAR_LENGTH(NEW.Contraseña) < 4 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La contraseña debe tener al menos 4 caracteres';
+    END IF;
+END //
 DELIMITER ;
 
--- 2. estandariza los nombres y apellidos de los medicos para que siempre comiencen con mayuscula al registrarse.
+
+-- 9. Impide eliminar el usuario administrador
 DELIMITER //
-create trigger tr_medicos_formato_nombre
-before insert on medicos
-for each row
-begin
-    set new.nombre = concat(upper(left(new.nombre, 1)), lower(substring(new.nombre, 2)));
-    set new.apellido = concat(upper(left(new.apellido, 1)), lower(substring(new.apellido, 2)));
-end //
+CREATE TRIGGER TR_Usuarios_ProtegerAdministrador
+BEFORE DELETE ON Usuarios
+FOR EACH ROW
+BEGIN
+    IF OLD.Email = 'admin@gmail.com' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se puede eliminar el usuario administrador';
+    END IF;
+END //
 DELIMITER ;
 
--- 3. busca el nombre y apellido del medico usando su matricula si el campo se deja vacio al agendar un turno.
+
+-- 10. Impide modificar el ID
 DELIMITER //
-create trigger tr_turnos_autocompletar_nombre_medico
-before insert on turnos
-for each row
-begin
-    if new.nombre_completomedico is null or new.nombre_completomedico = '' then
-        select concat(nombre, ' ', apellido) into @nombre_medico 
-        from medicos 
-        where numero_matricula = new.matricula_medico;
-        
-        set new.nombre_completomedico = @nombre_medico;
-    end if;
-end //
+CREATE TRIGGER TR_Usuarios_ProtegerID
+BEFORE UPDATE ON Usuarios
+FOR EACH ROW
+BEGIN
+    IF NEW.id <> OLD.id THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'No se permite modificar el ID del usuario';
+    END IF;
+END //
 DELIMITER ;
-
--- 4. asigna automaticamente el estado 'pendiente' a un nuevo turno si no se especifica ninguno en la insercion.
-DELIMITER //
-create trigger tr_turnos_estado_defecto
-before insert on turnos
-for each row
-begin
-    if new.estado is null or new.estado = '' then
-        set new.estado = 'pendiente';
-    end if;
-end //
-DELIMITER ;
-
--- 5. asocia de forma automatica la especialidad correcta al turno basandose en la especialidad real del medico asignado.
-DELIMITER //
-create trigger tr_turnos_sincronizar_especialidad
-before insert on turnos
-for each row
-begin
-    select especialidad into @especialidad_medico 
-    from medicos 
-    where numero_matricula = new.matricula_medico;
-    
-    set new.especialidad = @especialidad_medico;
-end //
-DELIMITER ;
-
--- 6. cancela la insercion de un turno si el numero de la sala medica es menor o igual a cero, lanzando un mensaje de error.
-DELIMITER //
-create trigger tr_turnos_validar_sala
-before insert on turnos
-for each row
-begin
-    if new.sala <= 0 then
-        signal sqlstate '45000' 
-        set message_text = 'error: el numero de sala asignado al turno no es valido.';
-    end if;
-end //
-DELIMITER ;
-
--- 7. impide la modificacion de la matricula de un medico si este ya cuenta con un historial de turnos programados en el sistema.
-DELIMITER //
-create trigger tr_medicos_bloquear_cambio_matricula
-before update on medicos
-for each row
-begin
-    if old.numero_matricula <> new.numero_matricula then
-        select count(*) into @total_turnos from turnos where matricula_medico = old.numero_matricula;
-        if @total_turnos > 0 then
-            signal sqlstate '45000' 
-            set message_text = 'no se puede modificar la matricula del medico porque tiene turnos asociados.';
-        end if;
-    end if;
-end //
-DELIMITER ;
-
--- 8. verifica rudimentariamente que el correo del medico tenga una estructura valida con arroba y punto antes de guardarlo.
-DELIMITER //
-create trigger tr_medicos_validar_email
-before insert on medicos
-for each row
-begin
-    if new.email not like '%@%.%' then
-        signal sqlstate '45000' 
-        set message_text = 'error: el formato del correo electronico ingresado no es valido.';
-    end if;
-end //
-DELIMITER ;
-
--- 9. establece la cadena 'consulta medica general' de forma automatica si se crea un turno sin detallar el motivo.
-DELIMITER //
-create trigger tr_turnos_motivo_defecto
-before insert on turnos
-for each row
-begin
-    if new.motivoconsulta is null or new.motivoconsulta = '' then
-        set new.motivoconsulta = 'consulta medica general';
-    end if;
-end //
-DELIMITER ;
-
--- 10. fuerza la propiedad del tipo de turno a 'presencial' si el campo llega vacio desde el formulario del jframe.
-DELIMITER //
-create trigger tr_turnos_validar_tipo
-before insert on turnos
-for each row
-begin
-    if new.tipoturno is null or new.tipoturno = '' then
-        set new.tipoturno = 'presencial';
-    end if;
-end //
-
-delimiter ;
 
 -- SINTOMA
 
@@ -2894,7 +2616,6 @@ END $$
 
 DELIMITER ;
 
-
 -- TRATAMIENTO
 
 -- 1. Si el tratamiento no tiene estado, se asigna Activo
@@ -3065,286 +2786,4 @@ END $$
 
 DELIMITER ;
 
--- Tabla historial_medico
-
--- 1. Valida el peso
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarPeso
-BEFORE INSERT ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.peso <= 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El peso debe ser mayor a cero';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 2.Valida la altura
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarAltura
-BEFORE INSERT ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.altura <= 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La altura debe ser mayor a cero';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 3.Valida el diagnóstico
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarDiagnostico
-BEFORE INSERT ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.diagnostico IS NULL OR TRIM(NEW.diagnostico) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El diagnostico no puede estar vacio';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 4.Valida la razón de la cita
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarRazon
-BEFORE INSERT ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.razon_cita IS NULL OR TRIM(NEW.razon_cita) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La razon de la cita es obligatoria';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 5.Valida el peso antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Historial_ActualizarPeso
-BEFORE UPDATE ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.peso <= 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'No se puede actualizar con un peso invalido';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 6.Valida la altura antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Historial_ActualizarAltura
-BEFORE UPDATE ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.altura <= 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'No se puede actualizar con una altura invalida';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 7.Evita diagnóstico vacío antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Historial_ActualizarDiagnostico
-BEFORE UPDATE ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.diagnostico IS NULL OR TRIM(NEW.diagnostico) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El diagnostico no puede quedar vacio';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 8.Impide borrar historiales sin diagnóstico
-DELIMITER //
-CREATE TRIGGER TR_Historial_EliminarDiagnostico
-BEFORE DELETE ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF OLD.diagnostico IS NULL OR TRIM(OLD.diagnostico) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'No se puede eliminar un historial sin diagnostico';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 9.Valida la fecha de la cita
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarFecha
-BEFORE INSERT ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.fecha_cita IS NULL OR TRIM(NEW.fecha_cita) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La fecha de la cita es obligatoria';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 10.Valida los síntomas
-DELIMITER //
-CREATE TRIGGER TR_Historial_ValidarSintomas
-BEFORE UPDATE ON historial_medico
-FOR EACH ROW
-BEGIN
-    IF NEW.lista_sintomas IS NULL OR TRIM(NEW.lista_sintomas) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Debe existir al menos un sintoma';
-    END IF;
-END //
-DELIMITER ;
-
-
-
--- Tabla Usuarios
-
--- 1. Valida el correo
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ValidarEmail
-BEFORE INSERT ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Email IS NULL OR TRIM(NEW.Email) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El correo electronico es obligatorio';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 2. Valida el formato del correo
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_FormatoEmail
-BEFORE INSERT ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Email NOT LIKE '%_@_%._%' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El formato del correo electronico no es valido';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 3.Valida la contraseña
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ValidarContraseña
-BEFORE INSERT ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Contraseña IS NULL OR TRIM(NEW.Contraseña) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La contraseña no puede estar vacia';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 4. Exige una contraseña de al menos 4 caracteres
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_LongitudContraseña
-BEFORE INSERT ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF CHAR_LENGTH(NEW.Contraseña) < 4 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La contraseña debe tener al menos 4 caracteres';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 5.Valida el correo antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ActualizarEmail
-BEFORE UPDATE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Email IS NULL OR TRIM(NEW.Email) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El correo no puede quedar vacio';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 6.Valida el formato del correo antes de actulizar
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ActualizarFormatoEmail
-BEFORE UPDATE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Email NOT LIKE '%_@_%._%' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El nuevo correo no tiene un formato valido';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 7.Valida la contraseña antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ActualizarContraseña
-BEFORE UPDATE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.Contraseña IS NULL OR TRIM(NEW.Contraseña) = '' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La contraseña no puede quedar vacia';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 8. Exige una contraseña de al menos 4 caracteres antes de actualizar
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ActualizarLongitudContraseña
-BEFORE UPDATE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF CHAR_LENGTH(NEW.Contraseña) < 4 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La contraseña debe tener al menos 4 caracteres';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 9. Impide eliminar el usuario administrador
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ProtegerAdministrador
-BEFORE DELETE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF OLD.Email = 'admin@gmail.com' THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'No se puede eliminar el usuario administrador';
-    END IF;
-END //
-DELIMITER ;
-
-
--- 10. Impide modificar el ID
-DELIMITER //
-CREATE TRIGGER TR_Usuarios_ProtegerID
-BEFORE UPDATE ON Usuarios
-FOR EACH ROW
-BEGIN
-    IF NEW.id <> OLD.id THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'No se permite modificar el ID del usuario';
-    END IF;
-END //
-DELIMITER ;CREATE VIEW Vista_Med_Por_Tipo AS SELECT tipo, COUNT(*) AS Total_Productos, AVG(precio) AS Precio_Promedio FROM Medicamentos GROUP BY tipo
+select * from turnos;
