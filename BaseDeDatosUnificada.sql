@@ -41,7 +41,7 @@ create table medicos (
 );
 
 create table turnos (
-    id_turno int auto_increment primary key ,
+    id_turno int auto_increment primary key,
     codigo_paciente int,
     nombre_completoMedico varchar(100),
     fecha_hora varchar(50),
@@ -134,6 +134,23 @@ create table Tratamiento(
     foreign key (area) references especialidades(nombre)
 );
 
+CREATE TABLE IF NOT EXISTS estudios_medicos (
+    id_estudio INT AUTO_INCREMENT PRIMARY KEY,
+    codigo_paciente INT NOT NULL,
+    tipo_estudio VARCHAR(100) NOT NULL,
+    fecha_realizacion DATE NOT NULL,
+    fecha_publicacion DATETIME NULL,
+    profesional_responsable VARCHAR(100) NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT 'En proceso',
+    informe TEXT NULL,
+    conclusion TEXT NULL,
+    INDEX idx_estudios_paciente_fecha (codigo_paciente, fecha_realizacion),
+    CONSTRAINT fk_estudios_medicos_paciente
+        FOREIGN KEY (codigo_paciente) REFERENCES pacientes(DNI)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- DATOS INICIALES: ESPECIALIDADES
+
 INSERT INTO especialidades (nombre, descripcion) VALUES 
 ('Cardiologia', 'Estudio, diagnostico y tratamiento de enfermedades del corazon y del sistema circulatorio.'),
 ('Pediatria', 'Atencion medica de bebes, ninos y adolescentes.'),
@@ -161,6 +178,8 @@ INSERT INTO especialidades (nombre, descripcion) VALUES
 ('Kinesiologia', 'Evaluacion y rehabilitacion fisica a traves del movimiento corporal.'),
 ('Geriatria', 'Prevencion, diagnostico y tratamiento de las enfermedades de la vejez.');
 
+-- DATOS INICIALES: SINTOMAS
+
 insert into Sintoma (Nombre, Descripcion, Durabilidad, Caracteristicas_Tratamiento, Cirujia, Tratable, Nivel_Severidad, Escala_Dolor, Requiere_Monitoreo, Altera_Consciencia, Riesgo_Secuela, Tipo_Intervencion) VALUES 
 ('Fiebre', 'Elevacion de la temperatura corporal', 'Variable', 'Hidratacion, reposo y tratamiento segun la causa', 'No', 'Si', 'Leve', 2, 'No', 'No', 'No', 'Farmacologica'), 
 ('Migraña', 'Dolor de cabeza intenso que puede acompañarse de nauseas', 'Varias horas', 'Reposo y tratamiento indicado por un profesional', 'No', 'Si', 'Moderada', 7, 'No', 'No', 'No', 'Farmacologica'), 
@@ -169,14 +188,17 @@ insert into Sintoma (Nombre, Descripcion, Durabilidad, Caracteristicas_Tratamien
 ('Fractura expuesta', 'Fractura con comunicacion entre el hueso y el exterior', 'Semanas o meses', 'Evaluacion traumatologica y estabilizacion', 'Si', 'Si', 'Grave', 9, 'Si', 'No', 'Si', 'Quirurgica'), 
 ('Tos seca', 'Tos sin produccion significativa de mucosidad', 'Variable', 'Evaluacion de la causa y tratamiento segun indicacion medica', 'No', 'Si', 'Leve', 0, 'No', 'No', 'No', 'Medica');
 
+-- DATOS INICIALES: PACIENTES (incluye la cuenta ficticia de demostracion)
 
-insert into pacientes (Nombre, Apellido, DNI, Email, Fecha_Nacimiento, Direccion, Genero, Seguro_Medico, Numero_Afiliado, Grupo_Sanguineo, Lista_Historial) VALUES 
-('Martin', 'Gonzalez', '38452114', 'gonzalezmartin94@gmail.com', '1994-04-18', 'Av Santa Fe 2345 4B', 'Masculino', 'OSDE', '210-44587-2', '0+', 'Hipertension, operado de apendicitis en 2018'), 
-('Florencia', 'Rodriguez', '41223658', 'flor.rodriguez@hotmail.com', '1998-11-05', 'Rivadavia 812', 'Femenino', 'Swiss Medical', 'SM-445129', 'A+', 'Asma cronica de nacimiento. Usa paf'), 
-('Jose Luis', 'Benitez', '24115887', 'joseluisbenitez@yahoo.com.ar', '1974-08-31', 'San Martin 550', 'Masculino', 'Particular', NULL, 'B-', 'Control anual de glucemia, padre diabetico'), 
-('Maria Ines', 'Lopez', '17458963', 'marialopez45@gmail.com', '1964-01-12', 'Corrientes 4500 12A', 'Femenino', 'PAMI', '15502487963', '0-', 'Artrosis en la rodilla izquierda, toma analgesicos'), 
-('Matias', 'Gomez', '45889123', 'matute_gomez@hotmail.com', '2004-06-22', 'Alvear 124', 'Masculino', 'Galeno', 'G-77412/5', 'AB+', 'Fractura de radio en 2022 por caida en moto, sin secuelas');
+insert into pacientes (Nombre, Apellido, DNI, Email, Fecha_Nacimiento, Direccion, Genero, Seguro_Medico, Numero_Afiliado, Grupo_Sanguineo, Lista_Historial, Contraseña) VALUES
+('Martin', 'Gonzalez', '38452114', 'gonzalezmartin94@gmail.com', '1994-04-18', 'Av Santa Fe 2345 4B', 'Masculino', 'OSDE', '210-44587-2', '0+', 'Hipertension, operado de apendicitis en 2018', 12345678),
+('Florencia', 'Rodriguez', '41223658', 'flor.rodriguez@hotmail.com', '1998-11-05', 'Rivadavia 812', 'Femenino', 'Swiss Medical', 'SM-445129', 'A+', 'Asma cronica de nacimiento. Usa paf', 12345678),
+('Jose Luis', 'Benitez', '24115887', 'joseluisbenitez@yahoo.com.ar', '1974-08-31', 'San Martin 550', 'Masculino', 'Particular', NULL, 'B-', 'Control anual de glucemia, padre diabetico', 12345678),
+('Maria Ines', 'Lopez', '17458963', 'marialopez45@gmail.com', '1964-01-12', 'Corrientes 4500 12A', 'Femenino', 'PAMI', '15502487963', '0-', 'Artrosis en la rodilla izquierda, toma analgesicos', 12345678),
+('Matias', 'Gomez', '45889123', 'matute_gomez@hotmail.com', '2004-06-22', 'Alvear 124', 'Masculino', 'Galeno', 'G-77412/5', 'AB+', 'Fractura de radio en 2022 por caida en moto, sin secuelas', 12345678),
+('Paciente', 'Demostracion', '12345678', 'demo12345678@clinica.test', '2000-01-01', 'Direccion de prueba', 'Otro', NULL, NULL, NULL, 'Cuenta ficticia para demostracion', '1234');
 
+-- DATOS INICIALES: MEDICOS
 
 insert into medicos (id_medico, Nombre, Apellido, DNI, Email, Fecha_Nacimiento, Direccion, Genero, Especialidad, Numero_Matricula, Años_Experiencia) VALUES 
 (1, 'Martin', 'Gonzalez', '30111222', 'martin.gonzalez@gmail.com', '1980-04-12', 'Av. Rivadavia 1250', 'Masculino', 'Cardiologia', 'MN-10234', 15), 
@@ -185,13 +207,7 @@ insert into medicos (id_medico, Nombre, Apellido, DNI, Email, Fecha_Nacimiento, 
 (4, 'Carolina', 'Lopez', '33456789', 'carolina.lopez@gmail.com', '1990-02-17', 'Mitre 720', 'Femenino', 'Traumatologia', 'MN-40678', 7), 
 (5, 'Federico', 'Ramirez', '29876543', 'federico.ramirez@gmail.com', '1982-06-30', 'Sarmiento 1560', 'Masculino', 'Dermatologia', 'MN-50789', 12);
 
-insert into turnos (id_turno, codigo_paciente, nombre_completoMedico, fecha_hora, matricula_medico, Especialidad, sala, estado, motivoConsulta, tipoTurno) VALUES 
-(1, 38452114, 'Martin Gonzalez', '2026-10-12 09:00:00', 'MN-10234', 'Cardiologia', 101, 'Confirmado', 'Control general', 'Presencial'), 
-(2, 41223658, 'Lucia Fernandez', '2026-10-12 10:30:00', 'MN-20456', 'Pediatria', 102, 'Pendiente', 'Revision', 'Presencial'), 
-(3, 24115887, 'Diego Martinez', '2026-10-13 11:00:00', 'MN-30567', 'Clinica medica', 103, 'Confirmado', 'Dolor de estomago', 'Urgencia'), 
-(4, 17458963, 'Carolina Lopez', '2026-10-13 14:00:00', 'MN-40678', 'Traumatologia', 104, 'Cancelado', 'Dolor de rodilla', 'Presencial'), 
-(5, 45889123, 'Federico Ramirez', '2026-10-14 15:30:00', 'MN-50789', 'Dermatologia', 105, 'Confirmado', 'Mancha en la piel', 'Presencial');
-
+-- DATOS INICIALES: MEDICAMENTOS
 
 insert into medicamentos (id_medicamento, nombre, grupo_anatomico, tipo, condicion_venta, forma_farmaceutica, Categoria_Subtipo, Via_Administracion, Dosis_Unidad, dosis_cantidad) VALUES 
 (1, 'Paracetamol', 'Sistema nervioso', 'Analgesico', 'Venta libre', 'Comprimido', 'Analgesico', 'Oral', 'mg', 500), 
@@ -200,6 +216,7 @@ insert into medicamentos (id_medicamento, nombre, grupo_anatomico, tipo, condici
 (4, 'Loratadina', 'Sistema respiratorio', 'Antihistaminico', 'Venta libre', 'Comprimido', 'Antialergico', 'Oral', 'mg', 10), 
 (5, 'Omeprazol', 'Tracto gastrointestinal', 'Antiulceroso', 'Bajo receta', 'Capsula', 'Inhibidor de bomba de protones', 'Oral', 'mg', 20);
 
+-- DATOS INICIALES: ENFERMEDADES
 
 insert into enfermedades (id_enfermedad, nombre, descripcion, categoria, Lista_Sintomas, Lista_Tratamientos, observaciones) VALUES 
 (1, 'Hipertension arterial', 'Presion arterial elevada', 'Cardiovascular', 'Dolor de cabeza, mareos', 'Control medico, medicacion', 'Requiere controles periodicos'), 
@@ -208,6 +225,17 @@ insert into enfermedades (id_enfermedad, nombre, descripcion, categoria, Lista_S
 (4, 'Dermatitis', 'Inflamacion de la piel', 'Dermatologica', 'Picazon, enrojecimiento', 'Tratamiento dermatologico', 'Controlar posibles irritantes'), 
 (5, 'Lumbalgia', 'Dolor localizado en la zona lumbar', 'Musculoesqueletica', 'Dolor lumbar, rigidez', 'Evaluacion medica, rehabilitacion', 'Controlar la evolucion');
 
+-- DATOS INICIALES: TURNOS
+
+insert into turnos (id_turno, codigo_paciente, nombre_completoMedico, fecha_hora, matricula_medico, Especialidad, sala, estado, motivoConsulta, tipoTurno) VALUES 
+(1, 38452114, 'Martin Gonzalez', '2026-10-12 09:00:00', 'MN-10234', 'Cardiologia', 101, 'Confirmado', 'Control general', 'Presencial'), 
+(2, 41223658, 'Lucia Fernandez', '2026-10-12 10:30:00', 'MN-20456', 'Pediatria', 102, 'Pendiente', 'Revision', 'Presencial'), 
+(3, 24115887, 'Diego Martinez', '2026-10-13 11:00:00', 'MN-30567', 'Clinica medica', 103, 'Confirmado', 'Dolor de estomago', 'Urgencia'), 
+(4, 17458963, 'Carolina Lopez', '2026-10-13 14:00:00', 'MN-40678', 'Traumatologia', 104, 'Cancelado', 'Dolor de rodilla', 'Presencial'), 
+(5, 45889123, 'Federico Ramirez', '2026-10-14 15:30:00', 'MN-50789', 'Dermatologia', 105, 'Confirmado', 'Mancha en la piel', 'Presencial');
+
+-- DATOS INICIALES: TRATAMIENTOS
+
 insert into Tratamiento (nombre, tipo, area, detalles, dias_duracion, dias_reposo, cantidad_sesiones, costo, requiere_internacion, estado, materiales, medicamento, enfermedad) VALUES
 ('Control de presion arterial', 'Farmacologico', 'Cardiologia', 'Control periodico y medicacion antihipertensiva', 30, 0, 1, 15000, 'No', 'Activo', 'Tensiometro', 'Paracetamol', 'Hipertension arterial'),
 ('Reposo e hidratacion', 'Farmacologico', 'Clinica medica', 'Reposo, hidratacion y control de la fiebre', 7, 5, 1, 8000, 'No', 'Activo', 'Termometro', 'Amoxicilina', 'Gripe'),
@@ -215,6 +243,7 @@ insert into Tratamiento (nombre, tipo, area, detalles, dias_duracion, dias_repos
 ('Tratamiento dermatologico topico', 'Farmacologico', 'Dermatologia', 'Aplicacion de cremas y control de irritantes', 14, 0, 2, 20000, 'No', 'Activo', 'Cremas topicas', 'Loratadina', 'Dermatitis'),
 ('Rehabilitacion lumbar', 'Rehabilitacion', 'Traumatologia', 'Sesiones de kinesiologia y ejercicios posturales', 45, 3, 15, 90000, 'No', 'Activo', 'Camilla, bandas elasticas', 'Ibuprofeno', 'Lumbalgia');
 
+-- DATOS INICIALES: HISTORIAL MEDICO
 
 insert into historial_medico (id_historial, DNI_Paciente, id_medico, nombreDeLaEnfermedad, nombreMedicamento, fecha_cita, peso, altura, razon_cita, diagnostico, lista_sintomas) VALUES 
 (1, 38452114, 'MN-10234', 'Hipertension arterial', 'Paracetamol', '2026-10-05 09:00:00', 75, 175, 'Control de rutina', 'Presion arterial elevada', 'Dolor de cabeza intenso, mareos, vision borrosa'), 
@@ -223,7 +252,19 @@ insert into historial_medico (id_historial, DNI_Paciente, id_medico, nombreDeLaE
 (4, 45889123, 'MN-40678', 'Dermatitis', 'Loratadina', '2026-10-08 14:00:00', 68, 170, 'Picazon en la piel', 'Dermatitis', 'Picor, enrojecimiento'), 
 (5, 17458963, 'MN-50789', 'Lumbalgia', 'Omeprazol', '2026-10-09 15:30:00', 80, 180, 'Dolor de espalda', 'Lumbalgia', 'Dolor agudo, inflamacion');
 
+-- DATOS INICIALES: USUARIOS
+
 INSERT INTO Usuarios(id, Email, Contraseña) VALUES (1, 'admin@gmail.com', '1234');
+
+-- DATOS INICIALES: ESTUDIOS MEDICOS (todos los pacientes ya existen)
+
+insert into estudios_medicos (codigo_paciente, tipo_estudio, fecha_realizacion, fecha_publicacion, profesional_responsable, estado, informe, conclusion) VALUES
+(41223658, 'Análisis de laboratorio', '2026-11-20', '2026-11-21 10:30:00', 'Laboratorio', 'Disponible', 'Informe de simulacion.', 'Resultado ficticio para pruebas del sistema.'),
+(41223658, 'Análisis de laboratorio', '2026-11-20', '2026-11-21 10:30:00', 'Laboratorio', 'Disponible', 'Informe de simulacion.', 'Resultado ficticio parte 2.'),
+(12345678, 'Análisis de laboratorio', '2026-12-01', '2026-12-02 09:15:00', 'Laboratorio clínico', 'Disponible', 'Informe simulado para demostracion escolar. Registro de analisis procesado correctamente.', 'Resultado ficticio generado para comprobar el funcionamiento del sistema.'),
+(12345678, 'Radiografía de tórax', '2026-12-04', '2026-12-05 11:30:00', 'Diagnóstico por imágenes', 'Disponible', 'Informe simulado de diagnostico por imagenes. Documento de demostracion.', 'Resultado ficticio para pruebas de visualizacion.'),
+(12345678, 'Electrocardiograma', '2026-12-08', NULL, 'Cardiologia', 'En proceso', NULL, NULL);
+
 -- _______________________________________PROCEDIMIENTOS CAÑETE_____________________________________________________
 
 -- 1. Pacientes_MostrarTodos : muestra todos los pacientes registrados en la base de datos.
@@ -1853,6 +1894,8 @@ end $$
 
 delimiter ;
 
+-- VISTAS
+
 -- 1. une las tablas turnos y pacientes para mostrar en una tabla del jframe la agenda completa con nombres legibles en lugar de solo codigos.
 create view vista_agenda_turnos_detallada as
 select 
@@ -1923,7 +1966,6 @@ create view vista_resumen_tipo_turno as
 select tipoturno, count(*) as cantidad, estado
 from turnos
 group by tipoturno, estado;
-
 
 -- Vistas Paciente
 
@@ -2105,7 +2147,6 @@ CREATE VIEW vista_sintomas_por_intervencion AS
 SELECT Nombre, Nivel_Severidad, Tipo_Intervencion
 FROM Sintoma;
 
-
 -- TRATAMIENTO
 
 -- 1. Mostrar todos los tratamientos
@@ -2164,7 +2205,7 @@ CREATE VIEW vista_tratamientos_medicamentos_costos AS
 SELECT nombre, medicamento, costo
 FROM Tratamiento;
 
--- Tabla historial_medico
+-- TRIGGERS DE HISTORIAL_MEDICO
 
 -- 1. Valida el peso
 DELIMITER //
@@ -2179,8 +2220,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 2.Valida la altura
+-- 2. Valida la altura
 DELIMITER //
 CREATE TRIGGER TR_Historial_ValidarAltura
 BEFORE INSERT ON historial_medico
@@ -2193,8 +2233,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 3.Valida el diagnóstico
+-- 3. Valida el diagnóstico
 DELIMITER //
 CREATE TRIGGER TR_Historial_ValidarDiagnostico
 BEFORE INSERT ON historial_medico
@@ -2207,8 +2246,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 4.Valida la razón de la cita
+-- 4. Valida la razón de la cita
 DELIMITER //
 CREATE TRIGGER TR_Historial_ValidarRazon
 BEFORE INSERT ON historial_medico
@@ -2221,8 +2259,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 5.Valida el peso antes de actualizar
+-- 5. Valida el peso antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Historial_ActualizarPeso
 BEFORE UPDATE ON historial_medico
@@ -2235,8 +2272,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 6.Valida la altura antes de actualizar
+-- 6. Valida la altura antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Historial_ActualizarAltura
 BEFORE UPDATE ON historial_medico
@@ -2249,8 +2285,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 7.Evita diagnóstico vacío antes de actualizar
+-- 7. Evita diagnóstico vacío antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Historial_ActualizarDiagnostico
 BEFORE UPDATE ON historial_medico
@@ -2263,8 +2298,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 8.Impide borrar historiales sin diagnóstico
+-- 8. Impide borrar historiales sin diagnóstico
 DELIMITER //
 CREATE TRIGGER TR_Historial_EliminarDiagnostico
 BEFORE DELETE ON historial_medico
@@ -2277,8 +2311,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 9.Valida la fecha de la cita
+-- 9. Valida la fecha de la cita
 DELIMITER //
 CREATE TRIGGER TR_Historial_ValidarFecha
 BEFORE INSERT ON historial_medico
@@ -2291,8 +2324,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 10.Valida los síntomas
+-- 10. Valida los síntomas
 DELIMITER //
 CREATE TRIGGER TR_Historial_ValidarSintomas
 BEFORE UPDATE ON historial_medico
@@ -2305,7 +2337,7 @@ BEGIN
 END //
 DELIMITER ;
 
--- Tabla Usuarios
+-- TRIGGERS DE USUARIOS
 
 -- 1. Valida el correo
 DELIMITER //
@@ -2320,7 +2352,6 @@ BEGIN
 END //
 DELIMITER ;
 
-
 -- 2. Valida el formato del correo
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_FormatoEmail
@@ -2334,8 +2365,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 3.Valida la contraseña
+-- 3. Valida la contraseña
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_ValidarContraseña
 BEFORE INSERT ON Usuarios
@@ -2347,7 +2377,6 @@ BEGIN
     END IF;
 END //
 DELIMITER ;
-
 
 -- 4. Exige una contraseña de al menos 4 caracteres
 DELIMITER //
@@ -2362,8 +2391,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 5.Valida el correo antes de actualizar
+-- 5. Valida el correo antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_ActualizarEmail
 BEFORE UPDATE ON Usuarios
@@ -2376,8 +2404,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 6.Valida el formato del correo antes de actulizar
+-- 6. Valida el formato del correo antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_ActualizarFormatoEmail
 BEFORE UPDATE ON Usuarios
@@ -2390,8 +2417,7 @@ BEGIN
 END //
 DELIMITER ;
 
-
--- 7.Valida la contraseña antes de actualizar
+-- 7. Valida la contraseña antes de actualizar
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_ActualizarContraseña
 BEFORE UPDATE ON Usuarios
@@ -2399,11 +2425,10 @@ FOR EACH ROW
 BEGIN
     IF NEW.Contraseña IS NULL OR TRIM(NEW.Contraseña) = '' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La contraseña no puede quedar vacia';
+        SET MESSAGE_TEXT = 'La contraseña no puede estar vacia';
     END IF;
 END //
 DELIMITER ;
-
 
 -- 8. Exige una contraseña de al menos 4 caracteres antes de actualizar
 DELIMITER //
@@ -2418,7 +2443,6 @@ BEGIN
 END //
 DELIMITER ;
 
-
 -- 9. Impide eliminar el usuario administrador
 DELIMITER //
 CREATE TRIGGER TR_Usuarios_ProtegerAdministrador
@@ -2431,7 +2455,6 @@ BEGIN
     END IF;
 END //
 DELIMITER ;
-
 
 -- 10. Impide modificar el ID
 DELIMITER //
@@ -2446,12 +2469,10 @@ BEGIN
 END //
 DELIMITER ;
 
--- SINTOMA
+-- TRIGGERS DE SINTOMA
 
--- 1. Si el sintoma no tiene nombre, no se puede registrar
-
+-- 1. Si el síntoma no tiene nombre, no se puede registrar
 DELIMITER $$
-
 CREATE TRIGGER validar_nombre_sintoma
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2461,14 +2482,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El sintoma debe tener un nombre';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 2. La escala de dolor debe estar entre 0 y 10
-
 DELIMITER $$
-
 CREATE TRIGGER validar_escala_dolor
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2478,14 +2495,10 @@ BEGIN
         SET MESSAGE_TEXT = 'La escala de dolor debe estar entre 0 y 10';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 3. Si no se indica el nivel de severidad, se asigna Leve
-
 DELIMITER $$
-
 CREATE TRIGGER severidad_predeterminada
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2494,14 +2507,10 @@ BEGIN
         SET NEW.Nivel_Severidad = 'Leve';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 4. El nivel de severidad solo puede tener ciertos valores
-
 DELIMITER $$
-
 CREATE TRIGGER validar_severidad_sintoma
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2511,14 +2520,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El nivel de severidad debe ser Leve, Moderada o Grave';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 5. El campo Cirujia solo puede tener Si o No
-
 DELIMITER $$
-
 CREATE TRIGGER validar_cirujia
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2528,14 +2533,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El campo Cirujia debe ser Si o No';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 6. El campo Tratable solo puede tener Si o No
-
 DELIMITER $$
-
 CREATE TRIGGER validar_tratable
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2545,14 +2546,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El campo Tratable debe ser Si o No';
     END IF;
 END $$
-
 DELIMITER ;
 
-
--- 7. Al actualizar un sintoma, la escala de dolor debe seguir siendo valida
-
+-- 7. Al actualizar un síntoma, la escala de dolor debe seguir siendo válida
 DELIMITER $$
-
 CREATE TRIGGER actualizar_escala_dolor
 BEFORE UPDATE ON Sintoma
 FOR EACH ROW
@@ -2562,14 +2559,10 @@ BEGIN
         SET MESSAGE_TEXT = 'La escala de dolor debe estar entre 0 y 10';
     END IF;
 END $$
-
 DELIMITER ;
 
-
--- 8. No se puede actualizar un sintoma para dejarlo sin nombre
-
+-- 8. No se puede actualizar un síntoma para dejarlo sin nombre
 DELIMITER $$
-
 CREATE TRIGGER actualizar_nombre_sintoma
 BEFORE UPDATE ON Sintoma
 FOR EACH ROW
@@ -2579,14 +2572,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El sintoma debe tener un nombre';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 9. El campo Requiere_Monitoreo solo puede tener Si o No
-
 DELIMITER $$
-
 CREATE TRIGGER validar_monitoreo
 BEFORE INSERT ON Sintoma
 FOR EACH ROW
@@ -2596,14 +2585,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El campo Requiere_Monitoreo debe ser Si o No';
     END IF;
 END $$
-
 DELIMITER ;
 
-
--- 10. No se pueden eliminar sintomas que tengan riesgo de secuela
-
+-- 10. No se pueden eliminar síntomas que tengan riesgo de secuela
 DELIMITER $$
-
 CREATE TRIGGER no_eliminar_sintoma_con_secuelas
 BEFORE DELETE ON Sintoma
 FOR EACH ROW
@@ -2613,15 +2598,12 @@ BEGIN
         SET MESSAGE_TEXT = 'No se puede eliminar un sintoma con riesgo de secuela';
     END IF;
 END $$
-
 DELIMITER ;
 
--- TRATAMIENTO
+-- TRIGGERS DE TRATAMIENTO
 
 -- 1. Si el tratamiento no tiene estado, se asigna Activo
-
 DELIMITER $$
-
 CREATE TRIGGER estado_predeterminado
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2630,14 +2612,10 @@ BEGIN
         SET NEW.estado = 'Activo';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 2. El costo del tratamiento no puede ser negativo
-
 DELIMITER $$
-
 CREATE TRIGGER validar_costo_tratamiento
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2647,14 +2625,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El costo del tratamiento no puede ser negativo';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 3. Todos los tratamientos deben tener un nombre
-
 DELIMITER $$
-
 CREATE TRIGGER validar_nombre_tratamiento
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2664,14 +2638,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El tratamiento debe tener un nombre';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 4. Los dias de duracion no pueden ser negativos
-
 DELIMITER $$
-
 CREATE TRIGGER validar_duracion_tratamiento
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2681,14 +2651,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Los dias de duracion no pueden ser negativos';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 5. Los dias de reposo no pueden ser negativos
-
 DELIMITER $$
-
 CREATE TRIGGER validar_reposo_tratamiento
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2698,14 +2664,10 @@ BEGIN
         SET MESSAGE_TEXT = 'Los dias de reposo no pueden ser negativos';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 6. La cantidad de sesiones no puede ser negativa
-
 DELIMITER $$
-
 CREATE TRIGGER validar_sesiones_tratamiento
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2715,14 +2677,10 @@ BEGIN
         SET MESSAGE_TEXT = 'La cantidad de sesiones no puede ser negativa';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 7. El campo requiere_internacion solo puede tener Si o No
-
 DELIMITER $$
-
 CREATE TRIGGER validar_internacion
 BEFORE INSERT ON Tratamiento
 FOR EACH ROW
@@ -2732,14 +2690,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El campo requiere_internacion debe ser Si o No';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 8. Al actualizar un tratamiento, el costo debe seguir siendo valido
-
 DELIMITER $$
-
 CREATE TRIGGER actualizar_costo_tratamiento
 BEFORE UPDATE ON Tratamiento
 FOR EACH ROW
@@ -2749,14 +2703,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El costo del tratamiento no puede ser negativo';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 9. Los tratamientos solo pueden tener ciertos estados al actualizarse
-
 DELIMITER $$
-
 CREATE TRIGGER validar_estado_tratamiento
 BEFORE UPDATE ON Tratamiento
 FOR EACH ROW
@@ -2766,14 +2716,10 @@ BEGIN
         SET MESSAGE_TEXT = 'El estado del tratamiento es incorrecto';
     END IF;
 END $$
-
 DELIMITER ;
 
-
 -- 10. No se pueden eliminar tratamientos que esten activos
-
 DELIMITER $$
-
 CREATE TRIGGER no_eliminar_tratamiento_activo
 BEFORE DELETE ON Tratamiento
 FOR EACH ROW
@@ -2783,7 +2729,9 @@ BEGIN
         SET MESSAGE_TEXT = 'No se puede eliminar un tratamiento activo';
     END IF;
 END $$
-
 DELIMITER ;
 
-select * from turnos;
+
+SELECT * FROM turnos;
+SELECT DNI, Nombre, Apellido FROM pacientes ORDER BY id_paciente;
+SELECT codigo_paciente, tipo_estudio, estado FROM estudios_medicos ORDER BY codigo_paciente, fecha_realizacion;
