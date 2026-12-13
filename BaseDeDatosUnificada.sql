@@ -193,10 +193,10 @@ insert into Sintoma (Nombre, Descripcion, Durabilidad, Caracteristicas_Tratamien
 insert into pacientes (Nombre, Apellido, DNI, Email, Fecha_Nacimiento, Direccion, Genero, Seguro_Medico, Numero_Afiliado, Grupo_Sanguineo, Lista_Historial, Contraseña) VALUES
 ('Martin', 'Gonzalez', '38452114', 'gonzalezmartin94@gmail.com', '1994-04-18', 'Av Santa Fe 2345 4B', 'Masculino', 'OSDE', '210-44587-2', '0+', 'Hipertension, operado de apendicitis en 2018', 12345678),
 ('Florencia', 'Rodriguez', '41223658', 'flor.rodriguez@hotmail.com', '1998-11-05', 'Rivadavia 812', 'Femenino', 'Swiss Medical', 'SM-445129', 'A+', 'Asma cronica de nacimiento. Usa paf', 12345678),
-('Jose Luis', 'Benitez', '24115887', 'joseluisbenitez@yahoo.com.ar', '1974-08-31', 'San Martin 550', 'Masculino', 'Particular', NULL, 'B-', 'Control anual de glucemia, padre diabetico', 12345678),
+('Jose Luis', 'Benitez', '24115887', 'joseluisbenitez@yahoo.com.ar', '1974-08-31', 'San Martin 550', 'Masculino', 'Particular', 'AZ-227855', 'B-', 'Control anual de glucemia, padre diabetico', 12345678),
 ('Maria Ines', 'Lopez', '17458963', 'marialopez45@gmail.com', '1964-01-12', 'Corrientes 4500 12A', 'Femenino', 'PAMI', '15502487963', '0-', 'Artrosis en la rodilla izquierda, toma analgesicos', 12345678),
 ('Matias', 'Gomez', '45889123', 'matute_gomez@hotmail.com', '2004-06-22', 'Alvear 124', 'Masculino', 'Galeno', 'G-77412/5', 'AB+', 'Fractura de radio en 2022 por caida en moto, sin secuelas', 12345678),
-('Paciente', 'Demostracion', '12345678', 'demo12345678@clinica.test', '2000-01-01', 'Direccion de prueba', 'Otro', NULL, NULL, NULL, 'Cuenta ficticia para demostracion', '1234');
+('Alejandro', 'baez', '12345678', 'AleBaez56@Gmail.com', '2000-01-01', 'almagro 678', 'Masculino', 'OSDE', 'GM-225763', '0-', 'Desligamiento del biceps derecho, Hipertencion', '12345678');
 
 -- DATOS INICIALES: MEDICOS
 
@@ -2731,7 +2731,48 @@ BEGIN
 END $$
 DELIMITER ;
 
+DELIMITER //
+
+CREATE PROCEDURE especialidades_mostrartodos()
+BEGIN
+    SELECT * FROM especialidades;
+END //
+
+DELIMITER ;
+
+DELIMITER //
+Create Procedure especialidades_eliminar(in ID int)
+begin
+		delete from especialidades
+        where id_especialidad = ID ;
+END //
+DELIMITER ;
+
+DELIMITER //
+Create Procedure especialidades_registrar(in Nombre varchar(100),in descripcion varchar(100))
+begin
+	INSERT INTO especialidades (nombre, descripcion) VALUES 
+	(Nombre, descripcion);
+END //
+DELIMITER ;
+
+
+DELIMITER //
+
+CREATE PROCEDURE especialidades_actualizar(IN p_id INT,IN p_nombre VARCHAR(100),IN p_descripcion VARCHAR(100))
+BEGIN
+    UPDATE especialidades
+    SET nombre = p_nombre,
+        descripcion = p_descripcion
+    WHERE id_especialidad = p_id;
+END //
+
+DELIMITER ;
+
+
 
 SELECT * FROM turnos;
 SELECT DNI, Nombre, Apellido FROM pacientes ORDER BY id_paciente;
 SELECT codigo_paciente, tipo_estudio, estado FROM estudios_medicos ORDER BY codigo_paciente, fecha_realizacion;
+select * from Usuarios;
+select * from Pacientes;
